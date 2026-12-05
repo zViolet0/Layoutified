@@ -186,7 +186,7 @@ namespace ly {
         level->m_songID = original->m_songID;
         level->m_audioTrack = original->m_audioTrack;
         level->m_gameVersion = original->m_gameVersion;
-        level->m_levelString = ZipUtils::compressString(layout, false, 0);
+        level->m_levelString = ZipUtils::compressString(layout, false, -1, 0);
 
         LocalLevelManager::get()->m_localLevels->insertObject(level, 0);
 
