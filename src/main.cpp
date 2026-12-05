@@ -1,14 +1,40 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 
+#include <initializer_list>
+#include <map>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
-#include <string>
 #include <vector>
 
 using namespace geode::prelude;
 
 namespace ly {
+
+    // ---------- settings ----------
+
+    // objects with "No Touch" / "Passable" enabled have no real hitbox,
+    // so they get removed like any other hitbox-less object.
+    // set either to false to keep them
+    constexpr bool kRemoveNoTouch  = true;
+    constexpr bool kRemovePassable = true;
+
+    // colored block families. true = remove the family (no hitbox),
+    // false = keep it (has a hitbox). flip these if a family is wrong.
+    constexpr bool kRemoveColoredBeveled    = true;   // 255-261
+    constexpr bool kRemoveColoredSquare     = false;  // 207-213, 215, 219, 220
+    constexpr bool kRemoveColoredGrid       = false;  // 247-254
+    constexpr bool kRemoveColoredMechanical = false;  // 263-268
+    constexpr bool kRemoveColoredBricks     = false;  // 269-272, 274, 275
+    constexpr bool kRemoveColoredConnected  = false;  // 476-491, 641-650, 739, 1075-1077, 1298
+
+    struct Stats {
+        size_t kept = 0;
+        size_t removed = 0;
+        std::map<int, size_t> removedIds; // id -> count (debug log)
+        std::map<int, size_t> keptIds;    // id -> count (debug log)
+    };
 
     // ---------- small helpers ----------
 
@@ -38,7 +64,7 @@ namespace ly {
 
     // ---------- default colors / header ----------
 
-    static std::string channel(int r, int g, int b, int id, bool copyOpacityFix = false) {
+    static std::string channel(int r, int g, int b, int id) {
         return fmt::format(
             "1_{}_2_{}_3_{}_11_255_12_255_13_255_4_-1_6_{}_7_1_15_1_18_0_8_1",
             r, g, b, id
@@ -83,71 +109,316 @@ namespace ly {
         return join(out, ',');
     }
 
-    // ---------- object filtering ----------
+    // ---------- object ID tables ----------
+    // built from the community object ID table
+    // (https://flowvix.github.io/gd-info-explorer/ids)
+    //
+    // if a decoration survives, find its ID in the debug log (or the editor)
+    // and add it to the right section below.
+    // if something that should stay gets removed, add it to alwaysKeepIds().
 
-    // purely visual triggers, they have no hitbox and no gameplay effect
-    static bool isVisualTrigger(int id) {
-        static std::unordered_set<int> const ids = {
-            29, 30, 104, 105, 221, 717, 718, 743, 899, // color triggers
-            1006,                                      // pulse
-            1818, 1819,                                // bg/ground effects
-        };
-        return ids.contains(id);
+    static std::unordered_set<int> const& removedIds() {
+        static std::unordered_set<int> const ids = [] {
+            std::unordered_set<int> s;
+            auto add = [&](std::initializer_list<int> list) { s.insert(list); };
+            auto range = [&](int a, int b) { for (int i = a; i <= b; i++) s.insert(i); };
+
+            // ===== visual triggers =====
+
+            // color triggers (bg, ground, line, obj, 3dl, color 1-4, generic)
+            add({ 29, 30, 104, 105, 221, 717, 718, 743, 744, 899, 900, 915 });
+            // pulse, alpha (alpha is what hides objects, removing it makes everything visible)
+            add({ 1006, 1007 });
+            // bg effect on/off, edit mg, change bg/ground/mg, bg speed, mg speed
+            add({ 1818, 1819, 2999, 3029, 3030, 3031, 3606, 3612 });
+            // old enter effect triggers (+ the "no enter effect" trigger)
+            range(22, 28);
+            range(55, 59);
+            add({ 1915 });
+            // shake, animate, gradient
+            add({ 1520, 1585, 2903 });
+            // shader setup + all shaders
+            add({ 2904, 2905, 2907 });
+            range(2909, 2917);
+            range(2919, 2924);
+            // area move/rotate/scale/fade/tint, edit area, enter, enter stop, area stop
+            range(3006, 3015);
+            range(3017, 3021);
+            add({ 3023, 3024 });
+            // custom particle object + spawn particle trigger
+            add({ 2065, 3608 });
+
+            // ===== glow =====
+
+            range(503, 505);                 // medium glow
+            range(1009, 1013);               // small/large glow corners + straight
+            range(1269, 1274);               // slope corner glow
+            range(1291, 1293);               // half medium/small/large glow
+            range(1758, 1763);               // slope glow
+            add({ 1753, 1754, 1757 });       // thin lines (+glow)
+            range(1886, 1888);               // glow orbs (the "glow spheres")
+
+            // ===== decoration blocks / slopes (named "Decorative") =====
+
+            add({ 502 });
+            range(681, 708);
+            range(1820, 1828);
+            range(1893, 1902);
+            add({ 273 });                    // non-solid colored bricks
+            add({ 1798 });                   // decorative slope outline
+
+            // ===== 3DL pieces =====
+
+            range(506, 640);
+            add({ 902 });
+            range(943, 951);
+            range(980, 988);
+            range(1024, 1032);
+            range(1063, 1071);
+            range(1529, 1540);
+            range(1552, 1560);
+
+            // NOTE: outline blocks/slopes (outline, thick outline, neon outline,
+            // grass outline, shiny outline, ...) have hitboxes, so they are kept.
+
+            // ===== fill blocks / fillers =====
+
+            range(1099, 1118);               // industrial block fillers
+            range(1352, 1355);
+            range(1387, 1394);
+            range(1442, 1452);
+            range(1513, 1515);
+            add({ 1781, 1782, 1783, 1784 });
+            add({ 1789, 1790, 1791, 1792 });
+            add({ 1799, 1800, 1801, 1802, 1805, 1806, 1809, 1810 });
+            range(3038, 3049);               // spike fillers / outlines
+
+            // colored block families (see the toggles at the top of the file)
+            if (kRemoveColoredBeveled)    range(255, 261);
+            if (kRemoveColoredSquare)   { range(207, 213); add({ 215, 219, 220 }); }
+            if (kRemoveColoredGrid)       range(247, 254);
+            if (kRemoveColoredMechanical) range(263, 268);
+            if (kRemoveColoredBricks)   { range(269, 272); add({ 274, 275 }); }
+            if (kRemoveColoredConnected) {
+                range(476, 482);
+                range(485, 491);
+                range(641, 650);
+                add({ 739, 1075, 1076, 1077, 1298 });
+            }
+
+            // ===== overlays, shading, details =====
+
+            range(2708, 2807);               // bubbly liquid block edges
+            range(2927, 2942);
+            range(2852, 2863);               // small shaded block shading/outlines
+            range(2961, 2972);               // shiny block overlays
+            range(2987, 2998);               // grass overlays
+            add({ 1046, 1048 });             // textured grass base detail
+            add({ 1471, 1472, 1473, 1496, 1507, 1617 }); // grass toppers, rock piles
+            add({ 2895, 2896, 2897 });       // smart templates
+
+            // ===== chains, rods, pipes =====
+
+            add({ 41, 106, 107, 110, 498, 499 });         // chains
+            add({ 15, 16, 17, 134, 151, 152, 153, 190 }); // rods
+            add({ 225, 226 });
+            range(229, 232);
+            range(237, 241);
+            range(283, 285);
+            add({ 500, 501 });
+            range(668, 672);
+            range(850, 863);
+            add({ 893, 894 });
+            range(1001, 1005);
+            add({ 1120 });
+            range(1122, 1127);
+            range(1132, 1139);
+            range(1241, 1259);
+            range(1277, 1290);
+            range(1737, 1741);
+            range(3050, 3091);               // thin shaded chains/pipes, small outlined shapes, crystals
+            range(409, 413);                 // mechanical connectors
+            range(453, 457);
+            add({ 1756 });
+
+            // ===== clouds, grass, bushes, water =====
+
+            add({ 48, 49, 129, 130, 131, 222, 223, 224, 936, 937, 938 }); // clouds
+            add({ 406, 407, 408, 414, 906, 940, 941, 942, 939 });         // patches of grass, flower
+            range(907, 910);                 // bushes
+            range(1919, 1921);               // blobby bushes
+            add({ 419, 420 });               // water
+
+            // ===== gears, wheels, spinning / pulsing decoration (cogs etc.) =====
+
+            add({ 85, 86, 87, 97 });         // decorative gears
+            range(137, 139);                 // wheels
+            range(154, 156);                 // spike wheels
+            range(180, 182);                 // cartwheels
+            range(678, 680);                 // colored gears
+            range(375, 378);                 // rotating arms
+            range(394, 396);                 // rotating hexagons
+            range(1019, 1021);               // rotating shine
+            range(1521, 1528);               // jointless arms, rotating particles
+            range(1830, 1838);               // quarter circles
+            range(997, 1000);                // split circles
+            range(1055, 1061);               // rotating rings, swirls
+            add({ 1752 });
+            range(50, 54);                   // pulsing shapes
+            add({ 60, 132, 133, 136, 148, 149, 150, 236, 405, 460 });
+            range(494, 497);
+            add({ 925, 926 });               // rainbow arcs
+            range(1764, 1768);               // tiny shapes
+            range(450, 452);                 // equalizers
+
+            // ===== misc decoration =====
+
+            range(18, 21);                   // decorative spikes
+            range(113, 115);                 // decorative bricks
+            range(123, 128);                 // decorative thorns
+            range(157, 159);                 // wavy decoration
+            add({ 186, 187, 188 });          // outline blades
+            add({ 191, 198, 199, 393 });     // fake black spikes
+            range(1889, 1892);               // fake spikes
+            add({ 227, 228, 242, 767 });     // highlights
+            range(233, 235);                 // decorative light bricks
+            add({ 245, 246, 277, 278 });
+            add({ 914, 1615 });              // text, counter label
+            add({ 1596, 1597 });             // skull decoration
+            range(1600, 1610);               // signs, cartoon shapes
+            add({ 1843 });                   // wood plank
+            range(1844, 1848);               // cartoon hands
+            range(3621, 3639);               // circle/heart/star/arrow/etc shapes
+            add({ 3642 });                   // bpm guide
+            range(3646, 3654);               // icons
+            range(3656, 3659);               // triangle particles
+            range(3801, 3999);               // particle sprites, icons, difficulty faces
+
+            // ===== animations =====
+
+            add({ 920, 921, 923, 924 });     // fire
+            range(1050, 1054);
+            range(1516, 1519);               // waterfalls, sparkle
+            add({ 1586, 1700 });             // particle squares / circles
+            range(1591, 1593);               // lava
+            add({ 1618 });
+            range(1697, 1699);               // glowing electricity
+            range(1839, 1842);
+            range(1849, 1858);
+            add({ 1860 });
+            range(1936, 1939);
+            range(2020, 2055);
+            add({ 2864, 2865 });
+            range(2867, 2895);
+            range(3000, 3002);
+
+            // ===== pixel art =====
+
+            range(2070, 2700);
+            range(3092, 3097);
+            range(3101, 3599);
+            range(3700, 3799);
+            range(4000, 4385);
+            range(4401, 4539);               // pixel collectables
+
+            return s;
+        }();
+        return ids;
     }
 
-    // true if the object should stay in the layout
-    static bool shouldKeep(int id) {
+    // never removed, even if the game would class them as decoration
+    // (the layout still needs these to play correctly)
+    static std::unordered_set<int> const& alwaysKeepIds() {
+        static std::unordered_set<int> const ids = {
+            31,   // start pos
+            1816, // collision block
+            3032, // keyframe point
+            3640, // collision state block
+            3643, // player touch toggle block
+        };
+        return ids;
+    }
+
+    static bool shouldRemoveId(int id) {
         static std::unordered_map<int, bool> cache;
 
         if (auto it = cache.find(id); it != cache.end()) return it->second;
 
-        bool keep = false;
+        bool remove = false;
 
-        if (id == 31) { // start pos
-            keep = true;
+        if (alwaysKeepIds().contains(id)) {
+            remove = false;
         }
-        else if (isVisualTrigger(id)) {
-            keep = false;
+        else if (removedIds().contains(id)) {
+            remove = true;
         }
         else if (auto obj = GameObject::createWithKey(id)) {
-            // gameplay triggers (move, toggle, etc.) stay,
-            // anything else without a hitbox is a decoration
-            if (obj->m_isTrigger) keep = true;
-            else keep = obj->m_objectType != GameObjectType::Decoration;
+            // fallback for IDs that aren't in the table
+            if (obj->m_objectType == GameObjectType::Decoration) remove = true;
         }
 
-        cache[id] = keep;
-        return keep;
+        cache[id] = remove;
+        return remove;
     }
 
-    // strips color channel / HSV data so objects use default colors
-    static std::string rewriteObject(std::string const& objStr, bool& keep) {
+    // ---------- object rewriting ----------
+
+    // keys that get stripped from the objects that stay
+    static bool isStrippedKey(std::string const& k) {
+        return k == "19" ||                  // legacy (1.9) color
+               k == "21" || k == "22" ||     // main / detail color channel
+               k == "41" || k == "42" ||     // HSV enabled
+               k == "43" || k == "44" ||     // HSV values
+               k == "135";                   // "Hide" (extra tab), makes the object visible
+    }
+
+    // returns "" if the object was removed
+    static std::string rewriteObject(std::string const& objStr, Stats& stats) {
         auto parts = split(objStr, ',');
-        keep = false;
 
         std::vector<std::string> out;
+        out.reserve(parts.size());
+
+        int id = 0;
+        bool remove = false;
+        bool noHitbox = false;
+
         for (size_t i = 0; i + 1 < parts.size(); i += 2) {
             auto const& key = parts[i];
             auto const& val = parts[i + 1];
 
             if (key == "1") {
-                auto id = numFromString<int>(val).unwrapOr(0);
-                keep = shouldKeep(id);
-                if (!keep) return "";
+                id = numFromString<int>(val).unwrapOr(0);
+                if (shouldRemoveId(id)) {
+                    remove = true;
+                    break;
+                }
             }
 
-            // 21/22 = main/detail color channel, 41-44 = HSV data
-            if (key == "21" || key == "22" ||
-                key == "41" || key == "42" ||
-                key == "43" || key == "44") continue;
+            if (kRemoveNoTouch  && key == "121" && val == "1") noHitbox = true;
+            if (kRemovePassable && key == "134" && val == "1") noHitbox = true;
+
+            if (isStrippedKey(key)) continue;
 
             out.push_back(key);
             out.push_back(val);
         }
+
+        if (id == 0) remove = true; // malformed
+        if (noHitbox && !alwaysKeepIds().contains(id)) remove = true;
+
+        if (remove) {
+            stats.removed++;
+            stats.removedIds[id]++;
+            return "";
+        }
+
+        stats.kept++;
+        stats.keptIds[id]++;
         return join(out, ',');
     }
 
-    static std::string makeLayoutString(std::string const& raw) {
+    static std::string makeLayoutString(std::string const& raw, Stats& stats) {
         auto segments = split(raw, ';');
         if (segments.empty()) return raw;
 
@@ -155,9 +426,8 @@ namespace ly {
 
         for (size_t i = 1; i < segments.size(); i++) {
             if (segments[i].empty()) continue;
-            bool keep = false;
-            auto obj = rewriteObject(segments[i], keep);
-            if (keep && !obj.empty()) result += obj + ";";
+            auto obj = rewriteObject(segments[i], stats);
+            if (!obj.empty()) result += obj + ";";
         }
         return result;
     }
@@ -175,7 +445,16 @@ namespace ly {
             return;
         }
 
-        std::string layout = makeLayoutString(decompressed);
+        Stats stats;
+        std::string layout = makeLayoutString(decompressed, stats);
+
+        log::info("Layoutified: kept {} objects, removed {}", stats.kept, stats.removed);
+        for (auto const& [id, count] : stats.keptIds) {
+            log::debug("Layoutified: kept object {} x{}", id, count);
+        }
+        for (auto const& [id, count] : stats.removedIds) {
+            log::debug("Layoutified: removed object {} x{}", id, count);
+        }
 
         auto level = GJGameLevel::create();
         level->m_levelName = fmt::format("{} (Layout)", std::string(original->m_levelName));
@@ -192,7 +471,10 @@ namespace ly {
 
         FLAlertLayer::create(
             "Layoutified",
-            "Layout created! You'll find it in <cy>My Levels</c>.",
+            fmt::format(
+                "Layout created!\nKept <cg>{}</c> objects, removed <cr>{}</c>.\nYou'll find it in <cy>My Levels</c>.",
+                stats.kept, stats.removed
+            ),
             "OK"
         )->show();
     }
