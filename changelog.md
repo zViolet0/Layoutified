@@ -1,5 +1,5 @@
 # Layoutified Changelog
 
-## v1.0-alpha.1
+## v1.0.0-alpha.1
 
 - Initial release.
