@@ -1,0 +1,14 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "zviolet.layoutified",
+	"name": "Layoutified",
+	"version": "v1.0-alpha.1",
+	"developer": "zViolet",
+	"description": "Creates level's layouts automatically for you!"
+}
