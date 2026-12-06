@@ -20,15 +20,6 @@ namespace ly {
     constexpr bool kRemoveNoTouch  = true;
     constexpr bool kRemovePassable = true;
 
-    // colored block families. true = remove the family (no hitbox),
-    // false = keep it (has a hitbox). flip these if a family is wrong.
-    constexpr bool kRemoveColoredBeveled    = true;   // 255-261
-    constexpr bool kRemoveColoredSquare     = false;  // 207-213, 215, 219, 220
-    constexpr bool kRemoveColoredGrid       = false;  // 247-254
-    constexpr bool kRemoveColoredMechanical = false;  // 263-268
-    constexpr bool kRemoveColoredBricks     = false;  // 269-272, 274, 275
-    constexpr bool kRemoveColoredConnected  = false;  // 476-491, 641-650, 739, 1075-1077, 1298
-
     struct Stats {
         size_t kept = 0;
         size_t removed = 0;
@@ -191,20 +182,12 @@ namespace ly {
             add({ 1781, 1782, 1783, 1784 });
             add({ 1789, 1790, 1791, 1792 });
             add({ 1799, 1800, 1801, 1802, 1805, 1806, 1809, 1810 });
+            add({ 73, 193, 873, 878, 889, 896, 917, 1365, 1440, 1623, 1673, 1771, 1776, 1878 }); 
+            add({ 297, 476, 829, 847, 874, 877, 882, 895, 1086, 1161, 1199, 1309, 1362, 1364, 1383, 1458, 1512, 1624, 1630, 1636, 1650, 1656, 1661, 1664, 1665, 1666, 1667, 1669, 1670, 1671, 1672, 1677, 1684, 1773, 1795, 1807, 1862, 1865, 1866, 1868, 1873, 1874, 1875, 1877 });    // objects that i took from grief
+            add({ 473, 807, 826, 843, 848, 869, 880, 885, 888, 890, 891, 1045, 1087, 1088, 1090, 1160, 1198, 1200, 1201, 1225, 1316, 1320, 1356, 1363, 1395, 1435, 1438, 1459, 1627, 1629, 1632, 1638, 1642, 1645, 1648, 1649, 1651, 1663, 1680, 1785, 1869, 1870, 1871, 1872, 1883 }); // more objects from grief
+            add({ 32, 33, 474, 656, 723, 735, 816, 827, 867, 872, 884, 1092, 1158, 1191, 1205, 1310, 1317, 1370, 1386, 1432, 1433, 1436, 1439, 1441, 1461, 1463, 1510, 1511, 1612, 1613, 1621, 1625, 1626, 1628, 1631, 1635, 1637, 1647, 1652, 1668, 1804, 1808, 1908, 1909 });         // even more objects from grief
+            add({ 841, 990, 1091, 1299, 1367, 1654, 1657, 1658 });
             range(3038, 3049);               // spike fillers / outlines
-
-            // colored block families (see the toggles at the top of the file)
-            if (kRemoveColoredBeveled)    range(255, 261);
-            if (kRemoveColoredSquare)   { range(207, 213); add({ 215, 219, 220 }); }
-            if (kRemoveColoredGrid)       range(247, 254);
-            if (kRemoveColoredMechanical) range(263, 268);
-            if (kRemoveColoredBricks)   { range(269, 272); add({ 274, 275 }); }
-            if (kRemoveColoredConnected) {
-                range(476, 482);
-                range(485, 491);
-                range(641, 650);
-                add({ 739, 1075, 1076, 1077, 1298 });
-            }
 
             // ===== overlays, shading, details =====
 
@@ -239,7 +222,7 @@ namespace ly {
             range(3050, 3091);               // thin shaded chains/pipes, small outlined shapes, crystals
             range(409, 413);                 // mechanical connectors
             range(453, 457);
-            add({ 1756 });
+            add({ 1756, 448 });
 
             // ===== clouds, grass, bushes, water =====
 
@@ -247,15 +230,12 @@ namespace ly {
             add({ 406, 407, 408, 414, 906, 940, 941, 942, 939 });         // patches of grass, flower
             range(907, 910);                 // bushes
             range(1919, 1921);               // blobby bushes
-            add({ 419, 420 });               // water
+            add({ 419, 420, 472 });               // water
 
             // ===== gears, wheels, spinning / pulsing decoration (cogs etc.) =====
 
             add({ 85, 86, 87, 97 });         // decorative gears
             range(137, 139);                 // wheels
-            range(154, 156);                 // spike wheels
-            range(180, 182);                 // cartwheels
-            range(678, 680);                 // colored gears
             range(375, 378);                 // rotating arms
             range(394, 396);                 // rotating hexagons
             range(1019, 1021);               // rotating shine
@@ -271,13 +251,36 @@ namespace ly {
             range(1764, 1768);               // tiny shapes
             range(450, 452);                 // equalizers
 
+            // ===== blocks confirmed as no-hitbox by testing =====
+
+            // from the "Copy IDs" lists of test levels made only of decoration
+            add({
+                5, 80, 120, 279, 280, 281, 282, 449, 719, 721, 738, 756, 758,
+                811, 814, 817, 842, 868, 883, 916, 957, 992, 1047, 1084, 1089,
+                1166, 1169, 1172, 1181, 1311, 1314, 1315, 1318, 1349, 1368,
+                1431, 1464, 1622, 1634, 1641, 1643, 1646, 1655, 1679, 1742,
+                1770, 1774, 1775, 1794, 1867, 1876, 1881, 1882, 2974, 2977,
+            });
+            add({
+                154, 155, 156, 180, 181, 182,
+                211, 259, 266, 477, 478, 479, 480, 481, 482,
+                485, 486, 487, 488, 489, 490, 491,
+                641, 642, 643, 644, 645, 646, 647, 648, 649, 650,
+                658, 659, 722, 734, 739, 752, 753, 754, 755, 759,
+                903, 904, 905, 1075, 1076, 1077,
+                1140, 1141, 1142, 1143, 1144, 1145, 1146, 1147, 1148, 1149,
+                1150, 1151, 1153, 1298,
+            });
+
+            range(1685, 1696);               // puzzle pieces
+            range(927, 935);                 // rainbow blocks
+
             // ===== misc decoration =====
 
             range(18, 21);                   // decorative spikes
             range(113, 115);                 // decorative bricks
             range(123, 128);                 // decorative thorns
             range(157, 159);                 // wavy decoration
-            add({ 186, 187, 188 });          // outline blades
             add({ 191, 198, 199, 393 });     // fake black spikes
             range(1889, 1892);               // fake spikes
             add({ 227, 228, 242, 767 });     // highlights
@@ -331,6 +334,7 @@ namespace ly {
     static std::unordered_set<int> const& alwaysKeepIds() {
         static std::unordered_set<int> const ids = {
             31,   // start pos
+            678, 679, 680, // saws (colored gears)
             1816, // collision block
             3032, // keyframe point
             3640, // collision state block
@@ -457,8 +461,8 @@ namespace ly {
         }
 
         auto level = GJGameLevel::create();
-        level->m_levelName = fmt::format("{} (Layout)", std::string(original->m_levelName));
-        level->m_levelDesc = original->m_levelDesc;
+        level->m_levelName = fmt::format("{} Layout", std::string(original->m_levelName));
+        level->m_levelDesc = ZipUtils::base64URLEncode(fmt::format("The layout version of the level {}. Generated by Layoutified", std::string(original->m_levelName)));
         level->m_levelType = GJLevelType::Editor;
         level->m_isEditable = true;
         level->m_levelID = 0;
@@ -469,14 +473,39 @@ namespace ly {
 
         LocalLevelManager::get()->m_localLevels->insertObject(level, 0);
 
-        FLAlertLayer::create(
+        auto message = fmt::format(
+            "Layout created!\nKept <cg>{}</c> objects, removed <cr>{}</c>.\nYou'll find it in <cy>My Levels</c>.",
+            stats.kept, stats.removed
+        );
+
+        if (!Mod::get()->getSettingValue<bool>("debug-mode")) {
+            FLAlertLayer::create("Layoutified", message, "OK")->show();
+            return;
+        }
+
+        // debug mode: lists of every kept / removed ID (id x count)
+        auto toList = [](std::map<int, size_t> const& m) {
+            std::string out;
+            for (auto const& [id, count] : m) {
+                if (!out.empty()) out += ", ";
+                out += fmt::format("{}x{}", id, count);
+            }
+            return out;
+        };
+        std::string idReport = fmt::format(
+            "Kept: {}\nRemoved: {}", toList(stats.keptIds), toList(stats.removedIds)
+        );
+
+        createQuickPopup(
             "Layoutified",
-            fmt::format(
-                "Layout created!\nKept <cg>{}</c> objects, removed <cr>{}</c>.\nYou'll find it in <cy>My Levels</c>.",
-                stats.kept, stats.removed
-            ),
-            "OK"
-        )->show();
+            message,
+            "OK", "Copy IDs",
+            [idReport](FLAlertLayer*, bool copy) {
+                if (!copy) return;
+                clipboard::write(idReport);
+                Notification::create("Copied kept and removed IDs", NotificationIcon::Success)->show();
+            }
+        );
     }
 }
 
@@ -490,8 +519,19 @@ class $modify(LyLevelInfoLayer, LevelInfoLayer) {
     bool init(GJGameLevel* level, bool challenge) {
         if (!LevelInfoLayer::init(level, challenge)) return false;
 
-        auto label = CCLabelBMFont::create("Ly", "bigFont.fnt");
-        auto spr = CircleButtonSprite::create(label);
+        // use the logo as the button, fall back to the old "Ly" circle if it didn't load
+        CCNode* spr = nullptr;
+        if (auto logo = CCSprite::create("button-logo.png"_spr)) {
+            if (logo->getTexture()) {
+                limitNodeSize(logo, { 38.f, 38.f }, 1.f, 0.1f);
+                spr = logo;
+            }
+        }
+        if (!spr) {
+            auto label = CCLabelBMFont::create("Ly", "bigFont.fnt");
+            spr = CircleButtonSprite::create(label);
+        }
+
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(LyLevelInfoLayer::onLayoutify));
         btn->setID("layoutify-button"_spr);
         m_fields->m_lyBtn = btn;
