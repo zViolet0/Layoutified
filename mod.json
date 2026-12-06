@@ -1,11 +1,25 @@
 {
 	"geode": "6.1.0",
 	"gd": {
-		"win": "2.2091"
+		"win": "2.2091",
+		"android": "2.2091"
 	},
 	"id": "zviolet.layoutified",
 	"name": "Layoutified",
-	"version": "v1.0.0-alpha.1",
+	"version": "v1.0.0",
 	"developer": "zViolet",
-	"description": "Creates level's layouts automatically!"
+	"description": "Creates level's layouts automatically!",
+	"resources": {
+		"files": [
+			"resources/button-logo.png"
+		]
+	},
+	"settings": {
+        "debug-mode": {
+            "name": "Debug Mode",
+            "description": "Adds a button to the result popup that copies the kept and removed object IDs. Useful for reporting objects that were wrongly kept or removed.",
+            "type": "bool",
+            "default": false
+		}
+    }
 }
